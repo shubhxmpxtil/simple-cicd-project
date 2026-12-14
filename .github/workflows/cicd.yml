@@ -1,0 +1,41 @@
+
+name: Simple CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test Application
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Display project files
+        run: ls -la
+
+      - name: Run application tests
+        run: |
+          chmod +x test.sh
+          ./test.sh
+
+      - name: Build Docker image
+        run: |
+          docker build -t simple-cicd-app:latest .
+
+      - name: Verify Docker image
+        run: docker images simple-cicd-app
+
