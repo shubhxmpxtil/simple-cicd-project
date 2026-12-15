@@ -1,5 +1,5 @@
 
-name: Simple CI Pipeline
+name: Full CI/CD Pipeline
 
 on:
   push:
@@ -14,28 +14,55 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
-  build-and-test:
-    name: Build and Test Application
+  build-test-publish:
+    name: Build, Test and Publish
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Checkout source code
       - name: Checkout source code
         uses: actions/checkout@v4
 
-      - name: Display project files
-        run: ls -la
-
+      # 2. Run application tests
       - name: Run application tests
         run: |
           chmod +x test.sh
           ./test.sh
 
-      - name: Build Docker image
-        run: |
-          docker build -t simple-cicd-app:latest .
+      # 3. Setup Docker Buildx
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      - name: Verify Docker image
-        run: docker images simple-cicd-app
+      # 4. Generate Docker image tags
+      - name: Generate Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/shubhxmpxtil/simple-cicd-project
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+
+      # 5. Authenticate with GHCR
+      - name: Login to GitHub Container Registry
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 6. Build and push Docker image
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
